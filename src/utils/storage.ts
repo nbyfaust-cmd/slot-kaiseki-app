@@ -53,7 +53,25 @@ export function loadMachines(defaultMachines: MachineData[]): MachineData[] {
     return defaultMachines;
   }
   const valid = saved.filter(isValidMachineData);
-  return valid.length > 0 ? valid : defaultMachines;
+  if (valid.length === 0) return defaultMachines;
+
+  const defaultMap = new Map<string, MachineData>();
+  for (const d of defaultMachines) defaultMap.set(d.id, d);
+
+  let changed = false;
+  const merged = valid.map((m) => {
+    const def = defaultMap.get(m.id);
+    if (def && !m.isCustom && def.updatedAt > m.updatedAt) {
+      changed = true;
+      return def;
+    }
+    return m;
+  });
+
+  if (changed) {
+    saveMachines(merged);
+  }
+  return merged;
 }
 
 export function saveMachines(machines: MachineData[]): boolean {

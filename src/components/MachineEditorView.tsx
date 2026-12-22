@@ -120,7 +120,7 @@ export function MachineEditorView({ initial, onSave, onCancel }: MachineEditorVi
       shortName: draft.shortName.trim() || draft.name.trim(),
       manufacturer: draft.manufacturer.trim() || '不明',
       updatedAt: new Date().toISOString().slice(0, 10),
-      isCustom: initial ? draft.isCustom : true,
+      isCustom: true,
     });
   };
 
