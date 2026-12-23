@@ -9,7 +9,16 @@ import {
   type PlayGuideSection,
   type ProbValueType,
   type SettingKey,
+  type StrategyDetail,
 } from '../types/machine';
+
+function createEmptyStrategy(): StrategyDetail {
+  return {
+    reset: { summary: '', benefits: [], judgeMethod: [], caution: '' },
+    aiming: { summary: '', targets: [], caution: '' },
+    quit: { basicRule: '', followConditions: [], stopOkConditions: [], caution: '' },
+  };
+}
 
 interface MachineEditorViewProps {
   initial: MachineData | null;
@@ -416,6 +425,307 @@ export function MachineEditorView({ initial, onSave, onCancel }: MachineEditorVi
                   />
                 </div>
               ))}
+            </section>
+
+            {/* 詳細立ち回り（朝一・狙い目・やめどき） */}
+            <section className="rounded-2xl border border-cyan-500/30 bg-[#131a2a] p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs font-bold text-cyan-200">
+                  詳細解析：朝一・設定変更 / 狙い目 / やめどき
+                </h2>
+                {!draft.strategy ? (
+                  <button
+                    type="button"
+                    onClick={() => update({ strategy: createEmptyStrategy() })}
+                    className="px-2.5 py-1 rounded-lg bg-cyan-600 text-white text-[11px] font-bold flex items-center gap-1 shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />追加
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => update({ strategy: undefined })}
+                    className="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-[10px] font-bold shrink-0"
+                  >
+                    詳細を解除
+                  </button>
+                )}
+              </div>
+
+              {!draft.strategy ? (
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  追加すると「朝一・設定変更時」「狙い目」「やめどき」の独立カードとして詳細に表示できます。
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {/* 朝一・設定変更時 */}
+                  <div className="rounded-xl bg-[#0e1422] border border-cyan-500/25 p-2.5 space-y-2">
+                    <div className="text-[11px] font-bold text-cyan-300">朝一・設定変更時</div>
+                    <textarea
+                      rows={2}
+                      value={draft.strategy.reset.summary}
+                      onChange={(e) =>
+                        update({
+                          strategy: {
+                            ...draft.strategy!,
+                            reset: { ...draft.strategy!.reset, summary: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="要点まとめ"
+                      className={inputCls}
+                    />
+                    <textarea
+                      rows={3}
+                      value={draft.strategy.reset.benefits.join('\n')}
+                      onChange={(e) =>
+                        update({
+                          strategy: {
+                            ...draft.strategy!,
+                            reset: {
+                              ...draft.strategy!.reset,
+                              benefits: e.target.value.split('\n'),
+                            },
+                          },
+                        })
+                      }
+                      placeholder="リセット恩恵（1行1項目）"
+                      className={inputCls}
+                    />
+                    <textarea
+                      rows={3}
+                      value={draft.strategy.reset.judgeMethod.join('\n')}
+                      onChange={(e) =>
+                        update({
+                          strategy: {
+                            ...draft.strategy!,
+                            reset: {
+                              ...draft.strategy!.reset,
+                              judgeMethod: e.target.value.split('\n'),
+                            },
+                          },
+                        })
+                      }
+                      placeholder="リセ/据え判別ポイント（1行1項目）"
+                      className={inputCls}
+                    />
+                    <textarea
+                      rows={2}
+                      value={draft.strategy.reset.caution ?? ''}
+                      onChange={(e) =>
+                        update({
+                          strategy: {
+                            ...draft.strategy!,
+                            reset: { ...draft.strategy!.reset, caution: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="注意点・電源OFF→ON時挙動"
+                      className={inputCls}
+                    />
+                  </div>
+
+                  {/* 狙い目 */}
+                  <div className="rounded-xl bg-[#0e1422] border border-emerald-500/25 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-emerald-300">狙い目</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          update({
+                            strategy: {
+                              ...draft.strategy!,
+                              aiming: {
+                                ...draft.strategy!.aiming,
+                                targets: [
+                                  ...draft.strategy!.aiming.targets,
+                                  { category: '天井狙い', line: '', detail: '' },
+                                ],
+                              },
+                            },
+                          })
+                        }
+                        className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold"
+                      >
+                        +項目
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={draft.strategy.aiming.summary}
+                      onChange={(e) =>
+                        update({
+                          strategy: {
+                            ...draft.strategy!,
+                            aiming: { ...draft.strategy!.aiming, summary: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="狙い目の総評"
+                      className={inputCls}
+                    />
+                    {draft.strategy.aiming.targets.map((tg, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-lg bg-[#131a2a] border border-[#232d45] p-2 space-y-1.5"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={tg.category}
+                            onChange={(e) => {
+                              const next = [...draft.strategy!.aiming.targets];
+                              next[idx] = { ...tg, category: e.target.value };
+                              update({
+                                strategy: {
+                                  ...draft.strategy!,
+                                  aiming: { ...draft.strategy!.aiming, targets: next },
+                                },
+                              });
+                            }}
+                            placeholder="種別"
+                            className="w-28 rounded-lg bg-[#0e1422] border border-[#232d45] px-2 py-1 text-[11px] text-slate-100"
+                          />
+                          <input
+                            type="text"
+                            value={tg.line}
+                            onChange={(e) => {
+                              const next = [...draft.strategy!.aiming.targets];
+                              next[idx] = { ...tg, line: e.target.value };
+                              update({
+                                strategy: {
+                                  ...draft.strategy!,
+                                  aiming: { ...draft.strategy!.aiming, targets: next },
+                                },
+                              });
+                            }}
+                            placeholder="ボーダー（例：等価600G〜）"
+                            className="flex-1 min-w-0 rounded-lg bg-[#0e1422] border border-[#232d45] px-2 py-1 text-[11px] text-slate-100"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              update({
+                                strategy: {
+                                  ...draft.strategy!,
+                                  aiming: {
+                                    ...draft.strategy!.aiming,
+                                    targets: draft.strategy!.aiming.targets.filter(
+                                      (_, i) => i !== idx
+                                    ),
+                                  },
+                                },
+                              })
+                            }
+                            className="p-1.5 rounded text-rose-400 bg-rose-500/10 shrink-0"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={tg.detail ?? ''}
+                          onChange={(e) => {
+                            const next = [...draft.strategy!.aiming.targets];
+                            next[idx] = { ...tg, detail: e.target.value };
+                            update({
+                              strategy: {
+                                ...draft.strategy!,
+                                aiming: { ...draft.strategy!.aiming, targets: next },
+                              },
+                            });
+                          }}
+                          placeholder="詳細・交換率別目安・補足"
+                          className={inputCls}
+                        />
+                      </div>
+                    ))}
+                    <textarea
+                      rows={2}
+                      value={draft.strategy.aiming.caution ?? ''}
+                      onChange={(e) =>
+                        update({
+                          strategy: {
+                            ...draft.strategy!,
+                            aiming: { ...draft.strategy!.aiming, caution: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="狙い目の注意点"
+                      className={inputCls}
+                    />
+                  </div>
+
+                  {/* やめどき */}
+                  <div className="rounded-xl bg-[#0e1422] border border-indigo-500/25 p-2.5 space-y-2">
+                    <div className="text-[11px] font-bold text-indigo-300">やめどき</div>
+                    <textarea
+                      rows={2}
+                      value={draft.strategy.quit.basicRule}
+                      onChange={(e) =>
+                        update({
+                          strategy: {
+                            ...draft.strategy!,
+                            quit: { ...draft.strategy!.quit, basicRule: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="基本のやめどき"
+                      className={inputCls}
+                    />
+                    <textarea
+                      rows={3}
+                      value={draft.strategy.quit.followConditions.join('\n')}
+                      onChange={(e) =>
+                        update({
+                          strategy: {
+                            ...draft.strategy!,
+                            quit: {
+                              ...draft.strategy!.quit,
+                              followConditions: e.target.value.split('\n'),
+                            },
+                          },
+                        })
+                      }
+                      placeholder="ヤメ厳禁・続行すべき条件（1行1項目）"
+                      className={inputCls}
+                    />
+                    <textarea
+                      rows={2}
+                      value={(draft.strategy.quit.stopOkConditions ?? []).join('\n')}
+                      onChange={(e) =>
+                        update({
+                          strategy: {
+                            ...draft.strategy!,
+                            quit: {
+                              ...draft.strategy!.quit,
+                              stopOkConditions: e.target.value
+                                .split('\n')
+                                .filter((s) => s.trim().length > 0),
+                            },
+                          },
+                        })
+                      }
+                      placeholder="ヤメ判断OKの目安（1行1項目）"
+                      className={inputCls}
+                    />
+                    <textarea
+                      rows={2}
+                      value={draft.strategy.quit.caution ?? ''}
+                      onChange={(e) =>
+                        update({
+                          strategy: {
+                            ...draft.strategy!,
+                            quit: { ...draft.strategy!.quit, caution: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="やめどきの注意点"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* ゲームフロー */}

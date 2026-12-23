@@ -35,6 +35,32 @@ export interface CeilingInfo {
   notes?: string[];
 }
 
+export interface StrategyTargetItem {
+  category: string;
+  line: string;
+  detail?: string;
+}
+
+export interface StrategyDetail {
+  reset: {
+    summary: string;
+    benefits: string[];
+    judgeMethod: string[];
+    caution?: string;
+  };
+  aiming: {
+    summary: string;
+    targets: StrategyTargetItem[];
+    caution?: string;
+  };
+  quit: {
+    basicRule: string;
+    followConditions: string[];
+    stopOkConditions?: string[];
+    caution?: string;
+  };
+}
+
 export type EffectImportance = 'high' | 'medium' | 'low';
 
 export interface EffectHintItem {
@@ -101,6 +127,7 @@ export interface MachineData {
   gameFlow: GameFlowStep[];
   playGuide: PlayGuideSection[];
   ceiling: CeilingInfo;
+  strategy?: StrategyDetail;
   effects: EffectHintItem[];
   lotteryTables: LotteryTable[];
   judgeConfig: JudgeConfig;

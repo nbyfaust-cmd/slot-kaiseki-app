@@ -4,7 +4,12 @@ import {
   ArrowDown,
   CheckCircle2,
   Clock,
+  Crosshair,
+  Eye,
+  Gift,
   Layers,
+  ShieldAlert,
+  Sunrise,
   Target,
   TrendingUp,
 } from 'lucide-react';
@@ -56,19 +61,76 @@ const SETTING_HEADER_STYLE: Record<SettingKey, string> = {
   '6': 'text-fuchsia-300',
 };
 
+const QUICK_LINKS = [
+  { id: 'sec-spec', label: 'スペック' },
+  { id: 'sec-ceiling', label: '天井' },
+  { id: 'sec-reset', label: '朝一・設定変更' },
+  { id: 'sec-aiming', label: '狙い目' },
+  { id: 'sec-quit', label: 'やめどき' },
+  { id: 'sec-flow', label: 'ゲームフロー' },
+] as const;
+
+function getTargetBadgeStyle(category: string): string {
+  if (category.includes('リセット') || category.includes('朝一') || category.includes('朝イチ')) {
+    return 'bg-cyan-500/20 text-cyan-300 border-cyan-500/35';
+  }
+  if (category.includes('スルー')) {
+    return 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-500/35';
+  }
+  if (category.includes('ゾーン') || category.includes('周期') || category.includes('G数')) {
+    return 'bg-amber-500/20 text-amber-200 border-amber-500/35';
+  }
+  if (category.includes('上位') || category.includes('差枚') || category.includes('有利')) {
+    return 'bg-rose-500/20 text-rose-200 border-rose-500/35';
+  }
+  return 'bg-emerald-500/20 text-emerald-200 border-emerald-500/35';
+}
+
 export function OverviewTab({ machine }: OverviewTabProps) {
   const [expandZones, setExpandZones] = useState(true);
   const settings = machine.availableSettings;
+  const strategy = machine.strategy;
 
   const hasSpecNotes = useMemo(
     () => machine.specTable.some((r) => Boolean(r.note)),
     [machine.specTable]
   );
 
+  const jumpTo = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
     <div className="space-y-4 pb-6">
+      {/* クイックジャンプバー */}
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        {QUICK_LINKS.map((link) => {
+          const targetId =
+            !strategy &&
+            (link.id === 'sec-reset' || link.id === 'sec-aiming' || link.id === 'sec-quit')
+              ? 'sec-ceiling'
+              : link.id;
+          return (
+            <button
+              key={link.id}
+              type="button"
+              onClick={() => jumpTo(targetId)}
+              className="px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap bg-[#131a2a] text-slate-200 border border-[#232d45] active:bg-indigo-600/30 active:border-indigo-400/50 transition-colors shrink-0"
+            >
+              {link.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* スペック表 */}
-      <section className="rounded-2xl border border-[#232d45] bg-[#131a2a] overflow-hidden">
+      <section
+        id="sec-spec"
+        className="scroll-mt-[72px] rounded-2xl border border-[#232d45] bg-[#131a2a] overflow-hidden"
+      >
         <div className="flex items-center gap-2 px-4 py-3 border-b border-[#232d45] bg-slate-900/40">
           <TrendingUp className="w-4 h-4 text-indigo-400 shrink-0" />
           <h2 className="text-sm font-bold text-slate-100">スペック・初当り・出玉率</h2>
@@ -144,11 +206,16 @@ export function OverviewTab({ machine }: OverviewTabProps) {
         )}
       </section>
 
-      {/* 天井・恩恵・リセット・狙い目・やめどき */}
-      <section className="rounded-2xl border border-[#232d45] bg-[#131a2a] overflow-hidden">
+      {/* 天井・ゾーン */}
+      <section
+        id="sec-ceiling"
+        className="scroll-mt-[72px] rounded-2xl border border-[#232d45] bg-[#131a2a] overflow-hidden"
+      >
         <div className="flex items-center gap-2 px-4 py-3 border-b border-[#232d45] bg-slate-900/40">
           <Target className="w-4 h-4 text-amber-400 shrink-0" />
-          <h2 className="text-sm font-bold text-slate-100">天井・リセット・狙い目・やめどき</h2>
+          <h2 className="text-sm font-bold text-slate-100">
+            {strategy ? '天井・恩恵・ゾーン' : '天井・リセット・狙い目・やめどき'}
+          </h2>
         </div>
 
         <div className="p-3.5 space-y-2.5">
@@ -170,36 +237,39 @@ export function OverviewTab({ machine }: OverviewTabProps) {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5">
-            <div className="rounded-xl bg-[#0e1422] border border-cyan-500/25 p-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-cyan-300 mb-1">
-                <span className="px-1.5 py-0.5 rounded bg-cyan-500/20">朝イチ・リセット恩恵</span>
+          {/* strategy 未設定機種用のフォールバック表示 */}
+          {!strategy && (
+            <div className="grid grid-cols-1 gap-2.5">
+              <div className="rounded-xl bg-[#0e1422] border border-cyan-500/25 p-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-cyan-300 mb-1">
+                  <span className="px-1.5 py-0.5 rounded bg-cyan-500/20">朝イチ・リセット恩恵</span>
+                </div>
+                <p className="text-xs leading-relaxed text-slate-200 whitespace-pre-line">
+                  {machine.ceiling.resetInfo || '調査中・未登録'}
+                </p>
               </div>
-              <p className="text-xs leading-relaxed text-slate-200 whitespace-pre-line">
-                {machine.ceiling.resetInfo || '調査中・未登録'}
-              </p>
-            </div>
 
-            <div className="rounded-xl bg-[#0e1422] border border-emerald-500/25 p-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300 mb-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                狙い目
+              <div className="rounded-xl bg-[#0e1422] border border-emerald-500/25 p-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300 mb-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  狙い目
+                </div>
+                <p className="text-xs leading-relaxed text-slate-200 whitespace-pre-line">
+                  {machine.ceiling.aimingPoint || '未登録'}
+                </p>
               </div>
-              <p className="text-xs leading-relaxed text-slate-200 whitespace-pre-line">
-                {machine.ceiling.aimingPoint || '未登録'}
-              </p>
-            </div>
 
-            <div className="rounded-xl bg-[#0e1422] border border-indigo-500/25 p-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-300 mb-1">
-                <Clock className="w-3.5 h-3.5" />
-                やめどき
+              <div className="rounded-xl bg-[#0e1422] border border-indigo-500/25 p-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-300 mb-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  やめどき
+                </div>
+                <p className="text-xs leading-relaxed text-slate-200 whitespace-pre-line">
+                  {machine.ceiling.quitTiming || '未登録'}
+                </p>
               </div>
-              <p className="text-xs leading-relaxed text-slate-200 whitespace-pre-line">
-                {machine.ceiling.quitTiming || '未登録'}
-              </p>
             </div>
-          </div>
+          )}
 
           {machine.ceiling.zoneInfo && machine.ceiling.zoneInfo.length > 0 && (
             <div className="rounded-xl bg-[#0e1422] border border-[#232d45] overflow-hidden">
@@ -245,8 +315,213 @@ export function OverviewTab({ machine }: OverviewTabProps) {
         </div>
       </section>
 
+      {/* 朝一・設定変更時 */}
+      {strategy && (
+        <section
+          id="sec-reset"
+          className="scroll-mt-[72px] rounded-2xl border border-cyan-500/35 bg-[#131a2a] overflow-hidden"
+        >
+          <div className="flex items-center gap-2 px-4 py-3 border-b border-cyan-500/25 bg-cyan-950/25">
+            <Sunrise className="w-4 h-4 text-cyan-300 shrink-0" />
+            <h2 className="text-sm font-bold text-cyan-100">朝一・設定変更時</h2>
+          </div>
+
+          <div className="p-3.5 space-y-3">
+            {strategy.reset.summary && (
+              <div className="rounded-xl bg-[#0e1422] border border-cyan-500/25 p-3">
+                <p className="text-xs leading-relaxed text-slate-100 font-medium whitespace-pre-line">
+                  {strategy.reset.summary}
+                </p>
+              </div>
+            )}
+
+            {strategy.reset.benefits.length > 0 && (
+              <div className="rounded-xl bg-[#0e1422] border border-[#232d45] p-3 space-y-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-cyan-300">
+                  <Gift className="w-3.5 h-3.5 shrink-0" />
+                  リセット恩恵・優遇
+                </div>
+                <ul className="space-y-1.5">
+                  {strategy.reset.benefits.map((item, i) => (
+                    <li
+                      key={i}
+                      className="text-xs text-slate-200 leading-relaxed flex items-start gap-2"
+                    >
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />
+                      <span className="whitespace-pre-line">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {strategy.reset.judgeMethod.length > 0 && (
+              <div className="rounded-xl bg-[#0e1422] border border-[#232d45] p-3 space-y-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-300">
+                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                  リセット / 据え置き判別ポイント
+                </div>
+                <ul className="space-y-1.5">
+                  {strategy.reset.judgeMethod.map((item, i) => (
+                    <li
+                      key={i}
+                      className="text-xs text-slate-200 leading-relaxed flex items-start gap-2"
+                    >
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
+                      <span className="whitespace-pre-line">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {strategy.reset.caution && (
+              <div className="rounded-xl bg-amber-950/25 border border-amber-500/30 p-3 flex items-start gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-100/90 leading-relaxed whitespace-pre-line">
+                  {strategy.reset.caution}
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* 狙い目 */}
+      {strategy && (
+        <section
+          id="sec-aiming"
+          className="scroll-mt-[72px] rounded-2xl border border-emerald-500/35 bg-[#131a2a] overflow-hidden"
+        >
+          <div className="flex items-center gap-2 px-4 py-3 border-b border-emerald-500/25 bg-emerald-950/25">
+            <Crosshair className="w-4 h-4 text-emerald-300 shrink-0" />
+            <h2 className="text-sm font-bold text-emerald-100">狙い目・ボーダーライン</h2>
+          </div>
+
+          <div className="p-3.5 space-y-3">
+            {strategy.aiming.summary && (
+              <p className="text-xs leading-relaxed text-slate-200 whitespace-pre-line px-0.5">
+                {strategy.aiming.summary}
+              </p>
+            )}
+
+            {strategy.aiming.targets.length > 0 && (
+              <div className="space-y-2">
+                {strategy.aiming.targets.map((t, i) => (
+                  <div
+                    key={`${t.category}-${i}`}
+                    className="rounded-xl bg-[#0e1422] border border-[#232d45] p-3 space-y-1.5"
+                  >
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getTargetBadgeStyle(t.category)}`}
+                      >
+                        {t.category}
+                      </span>
+                    </div>
+                    <div className="text-sm font-extrabold text-emerald-200 leading-snug">
+                      {t.line}
+                    </div>
+                    {t.detail && (
+                      <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line">
+                        {t.detail}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {strategy.aiming.caution && (
+              <div className="rounded-xl bg-amber-950/25 border border-amber-500/30 p-3 flex items-start gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-100/90 leading-relaxed whitespace-pre-line">
+                  {strategy.aiming.caution}
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* やめどき */}
+      {strategy && (
+        <section
+          id="sec-quit"
+          className="scroll-mt-[72px] rounded-2xl border border-indigo-500/35 bg-[#131a2a] overflow-hidden"
+        >
+          <div className="flex items-center gap-2 px-4 py-3 border-b border-indigo-500/25 bg-indigo-950/25">
+            <Clock className="w-4 h-4 text-indigo-300 shrink-0" />
+            <h2 className="text-sm font-bold text-indigo-100">やめどき</h2>
+          </div>
+
+          <div className="p-3.5 space-y-3">
+            {strategy.quit.basicRule && (
+              <div className="rounded-xl bg-indigo-500/12 border border-indigo-400/35 p-3">
+                <div className="text-[10px] font-bold text-indigo-300 mb-1">基本のやめどき</div>
+                <p className="text-xs font-semibold leading-relaxed text-slate-100 whitespace-pre-line">
+                  {strategy.quit.basicRule}
+                </p>
+              </div>
+            )}
+
+            {strategy.quit.followConditions.length > 0 && (
+              <div className="rounded-xl bg-[#0e1422] border border-rose-500/30 p-3 space-y-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-300">
+                  <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                  ヤメ厳禁・続行すべき条件
+                </div>
+                <ul className="space-y-1.5">
+                  {strategy.quit.followConditions.map((item, i) => (
+                    <li
+                      key={i}
+                      className="text-xs text-slate-200 leading-relaxed flex items-start gap-2"
+                    >
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />
+                      <span className="whitespace-pre-line">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {strategy.quit.stopOkConditions && strategy.quit.stopOkConditions.length > 0 && (
+              <div className="rounded-xl bg-[#0e1422] border border-emerald-500/25 p-3 space-y-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  ヤメ判断OKの目安
+                </div>
+                <ul className="space-y-1.5">
+                  {strategy.quit.stopOkConditions.map((item, i) => (
+                    <li
+                      key={i}
+                      className="text-xs text-slate-200 leading-relaxed flex items-start gap-2"
+                    >
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                      <span className="whitespace-pre-line">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {strategy.quit.caution && (
+              <div className="rounded-xl bg-amber-950/25 border border-amber-500/30 p-3 flex items-start gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-100/90 leading-relaxed whitespace-pre-line">
+                  {strategy.quit.caution}
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* ゲームフロー */}
-      <section className="rounded-2xl border border-[#232d45] bg-[#131a2a] overflow-hidden">
+      <section
+        id="sec-flow"
+        className="scroll-mt-[72px] rounded-2xl border border-[#232d45] bg-[#131a2a] overflow-hidden"
+      >
         <div className="flex items-center gap-2 px-4 py-3 border-b border-[#232d45] bg-slate-900/40">
           <Layers className="w-4 h-4 text-emerald-400 shrink-0" />
           <h2 className="text-sm font-bold text-slate-100">ゲームフロー</h2>
