@@ -1,22 +1,40 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowDown,
+  ArrowRight,
+  BookOpen,
+  Calculator,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Crosshair,
   Eye,
   Gift,
   Layers,
   ShieldAlert,
+  ShieldCheck,
+  Sparkles,
   Sunrise,
   Target,
   TrendingUp,
 } from 'lucide-react';
-import type { GameFlowPhase, MachineData, SettingKey } from '../../types/machine';
+import type {
+  GameFlowPhase,
+  JudgeConfirmRule,
+  MachineData,
+  PlayGuideSection,
+  SettingKey,
+} from '../../types/machine';
+import { findSmallRoleTables, hasSettingDiffInRow } from '../../utils/machineHelpers';
+
+type SwitchableTab = 'overview' | 'play' | 'lottery' | 'judge';
 
 interface OverviewTabProps {
   machine: MachineData;
+  onSwitchTab?: (tab: SwitchableTab) => void;
 }
 
 const PHASE_STYLES: Record<GameFlowPhase, { label: string; badge: string; border: string }> = {
@@ -52,6 +70,37 @@ const PHASE_STYLES: Record<GameFlowPhase, { label: string; badge: string; border
   },
 };
 
+const GUIDE_CATEGORY_META: Record<
+  PlayGuideSection['category'],
+  { label: string; cls: string; dot: string }
+> = {
+  normal: {
+    label: '通常時',
+    cls: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
+    dot: 'bg-sky-400',
+  },
+  rare: {
+    label: 'レア役',
+    cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+    dot: 'bg-emerald-400',
+  },
+  at: {
+    label: 'AT・ART',
+    cls: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+    dot: 'bg-rose-400',
+  },
+  bonus: {
+    label: 'ボーナス',
+    cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+    dot: 'bg-amber-400',
+  },
+  caution: {
+    label: '注意点',
+    cls: 'bg-red-500/20 text-red-300 border-red-500/45',
+    dot: 'bg-red-400',
+  },
+};
+
 const SETTING_HEADER_STYLE: Record<SettingKey, string> = {
   '1': 'text-slate-300',
   '2': 'text-sky-300',
@@ -67,6 +116,9 @@ const QUICK_LINKS = [
   { id: 'sec-reset', label: '朝一・設定変更' },
   { id: 'sec-aiming', label: '狙い目' },
   { id: 'sec-quit', label: 'やめどき' },
+  { id: 'sec-play', label: '打ち方' },
+  { id: 'sec-koyaku', label: '小役確率' },
+  { id: 'sec-judge-elements', label: '設定判別要素' },
   { id: 'sec-flow', label: 'ゲームフロー' },
 ] as const;
 
@@ -86,14 +138,45 @@ function getTargetBadgeStyle(category: string): string {
   return 'bg-emerald-500/20 text-emerald-200 border-emerald-500/35';
 }
 
-export function OverviewTab({ machine }: OverviewTabProps) {
+function groupRules(rules: JudgeConfirmRule[]): [string, JudgeConfirmRule[]][] {
+  const map = new Map<string, JudgeConfirmRule[]>();
+  for (const r of rules) {
+    const key = r.group || 'その他';
+    const list = map.get(key) ?? [];
+    list.push(r);
+    map.set(key, list);
+  }
+  return Array.from(map.entries());
+}
+
+export function OverviewTab({ machine, onSwitchTab }: OverviewTabProps) {
   const [expandZones, setExpandZones] = useState(true);
+  const [expandConfirmRules, setExpandConfirmRules] = useState(true);
+  const [expandSuggestRules, setExpandSuggestRules] = useState(true);
+
   const settings = machine.availableSettings;
   const strategy = machine.strategy;
 
   const hasSpecNotes = useMemo(
     () => machine.specTable.some((r) => Boolean(r.note)),
     [machine.specTable]
+  );
+
+  const smallRoleTables = useMemo(() => findSmallRoleTables(machine), [machine]);
+
+  const confirmGroups = useMemo(
+    () => groupRules(machine.judgeConfig.confirmRules.filter((r) => r.kind === 'confirm')),
+    [machine.judgeConfig.confirmRules]
+  );
+
+  const suggestRules = useMemo(
+    () => machine.judgeConfig.confirmRules.filter((r) => r.kind === 'suggest'),
+    [machine.judgeConfig.confirmRules]
+  );
+
+  const totalConfirmCount = useMemo(
+    () => confirmGroups.reduce((sum, [, items]) => sum + items.length, 0),
+    [confirmGroups]
   );
 
   const jumpTo = (id: string) => {
@@ -516,6 +599,380 @@ export function OverviewTab({ machine }: OverviewTabProps) {
           </div>
         </section>
       )}
+
+      {/* 打ち方 */}
+      <section
+        id="sec-play"
+        className="scroll-mt-[72px] rounded-2xl border border-sky-500/35 bg-[#131a2a] overflow-hidden"
+      >
+        <div className="flex items-center gap-2 px-4 py-3 border-b border-sky-500/25 bg-sky-950/25">
+          <BookOpen className="w-4 h-4 text-sky-300 shrink-0" />
+          <h2 className="text-sm font-bold text-sky-100">打ち方・停止形・注意点</h2>
+          {onSwitchTab && (
+            <button
+              type="button"
+              onClick={() => onSwitchTab('play')}
+              className="ml-auto inline-flex items-center gap-0.5 text-[11px] font-bold text-sky-300 active:text-sky-200 shrink-0"
+            >
+              演出一覧
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+
+        {machine.playGuide.length === 0 ? (
+          <p className="px-4 py-5 text-xs text-slate-400 text-center">打ち方情報は未登録です</p>
+        ) : (
+          <div className="p-3.5 space-y-2.5">
+            {machine.playGuide.map((section, idx) => {
+              const meta = GUIDE_CATEGORY_META[section.category] ?? GUIDE_CATEGORY_META.normal;
+              return (
+                <div
+                  key={`${section.title}-${idx}`}
+                  className={`rounded-xl p-3 bg-[#0e1422] border ${
+                    section.category === 'caution'
+                      ? 'border-red-500/40'
+                      : 'border-[#232d45]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-2 flex-wrap">
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${meta.cls}`}
+                    >
+                      {meta.label}
+                    </span>
+                    <h3 className="text-xs font-bold text-slate-100">{section.title}</h3>
+                  </div>
+
+                  <ul className="space-y-1.5">
+                    {section.steps.map((s, sIdx) => (
+                      <li
+                        key={sIdx}
+                        className="text-xs text-slate-200 leading-relaxed flex items-start gap-2"
+                      >
+                        <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${meta.dot}`} />
+                        <span className="whitespace-pre-line">{s}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {section.note && (
+                    <div className="mt-2 pt-2 border-t border-[#232d45]/70 flex items-start gap-1.5 text-[11px] text-amber-300/90">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span className="leading-relaxed">{section.note}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* 小役確率 */}
+      <section
+        id="sec-koyaku"
+        className="scroll-mt-[72px] rounded-2xl border border-teal-500/35 bg-[#131a2a] overflow-hidden"
+      >
+        <div className="flex items-center gap-2 px-4 py-3 border-b border-teal-500/25 bg-teal-950/25">
+          <Sparkles className="w-4 h-4 text-teal-300 shrink-0" />
+          <h2 className="text-sm font-bold text-teal-100">小役確率・レア役確率</h2>
+          {onSwitchTab && (
+            <button
+              type="button"
+              onClick={() => onSwitchTab('lottery')}
+              className="ml-auto inline-flex items-center gap-0.5 text-[11px] font-bold text-teal-300 active:text-teal-200 shrink-0"
+            >
+              全抽選値
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+
+        {smallRoleTables.length === 0 ? (
+          <p className="px-4 py-5 text-xs text-slate-400 text-center">
+            小役確率テーブルは未登録です
+          </p>
+        ) : (
+          <div className="p-3.5 space-y-3">
+            {smallRoleTables.map((table) => (
+              <div
+                key={table.id}
+                className="rounded-xl border border-[#232d45] bg-[#0e1422] overflow-hidden"
+              >
+                <div className="px-3 py-2 border-b border-[#232d45] bg-slate-900/50 text-xs font-bold text-teal-100">
+                  {table.title}
+                </div>
+                <div className="overflow-x-auto thin-scroll">
+                  <table className="w-full text-[11px] border-collapse">
+                    <thead>
+                      <tr className="bg-[#0b101d] border-b border-[#232d45]">
+                        {table.headers.map((h, hIdx) => {
+                          const sMatch = h.trim().match(/^設定([1-6])$/);
+                          const sColor = sMatch
+                            ? SETTING_HEADER_STYLE[sMatch[1] as SettingKey]
+                            : 'text-slate-300';
+                          return (
+                            <th
+                              key={`${h}-${hIdx}`}
+                              className={`px-2.5 py-2 font-bold whitespace-nowrap ${
+                                hIdx === 0
+                                  ? 'sticky left-0 z-10 bg-[#0b101d] text-left text-slate-300 border-r border-[#232d45]/70'
+                                  : `text-center min-w-[54px] ${sColor}`
+                              }`}
+                            >
+                              {h}
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {table.rows.map((row, rIdx) => {
+                        const isDiff = hasSettingDiffInRow(table.headers, row);
+                        return (
+                          <tr
+                            key={rIdx}
+                            className={`border-b border-[#232d45]/50 last:border-b-0 ${
+                              isDiff
+                                ? 'bg-fuchsia-500/8'
+                                : rIdx % 2 === 1
+                                  ? 'bg-slate-900/25'
+                                  : ''
+                            }`}
+                          >
+                            {table.headers.map((_, cIdx) => {
+                              const val = row[cIdx] ?? '-';
+                              return (
+                                <td
+                                  key={cIdx}
+                                  className={`px-2.5 py-2 whitespace-nowrap tabular-nums ${
+                                    cIdx === 0
+                                      ? `sticky left-0 z-10 font-medium border-r border-[#232d45]/70 max-w-[145px] ${
+                                          isDiff
+                                            ? 'bg-[#1a152a] text-fuchsia-100'
+                                            : 'bg-[#0e1422] text-slate-200'
+                                        }`
+                                      : isDiff
+                                        ? 'text-center text-fuchsia-100 font-semibold'
+                                        : 'text-center text-slate-200'
+                                  }`}
+                                >
+                                  <div className="truncate">{val}</div>
+                                  {cIdx === 0 && isDiff && (
+                                    <span className="inline-block mt-0.5 text-[9px] font-bold px-1.5 py-0.2 rounded bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40">
+                                      設定差あり
+                                    </span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {table.note && (
+                  <div className="px-3 py-2 bg-slate-900/30 border-t border-[#232d45]/60 text-[11px] text-slate-400 leading-relaxed whitespace-pre-line">
+                    ※{table.note}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 設定判別要素 */}
+      <section
+        id="sec-judge-elements"
+        className="scroll-mt-[72px] rounded-2xl border border-fuchsia-500/35 bg-[#131a2a] overflow-hidden"
+      >
+        <div className="flex items-center gap-2 px-4 py-3 border-b border-fuchsia-500/25 bg-fuchsia-950/25">
+          <Calculator className="w-4 h-4 text-fuchsia-300 shrink-0" />
+          <h2 className="text-sm font-bold text-fuchsia-100">設定判別要素まとめ</h2>
+          <span className="ml-auto text-[10px] text-fuchsia-200/80 tabular-nums">
+            数値{machine.judgeConfig.factors.length} / 確定{totalConfirmCount} / 示唆
+            {suggestRules.length}
+          </span>
+        </div>
+
+        <div className="p-3.5 space-y-3">
+          {/* ① 設定差のある数値要素 */}
+          {machine.judgeConfig.factors.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold text-fuchsia-200 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-fuchsia-400" />
+                設定差のある数値要素（{machine.judgeConfig.factors.length}項目）
+              </div>
+              <div className="space-y-2">
+                {machine.judgeConfig.factors.map((f) => {
+                  const hasUnknown = settings.some(
+                    (s) => f.probs[s] === null || f.probs[s] === undefined
+                  );
+                  return (
+                    <div
+                      key={f.id}
+                      className="rounded-xl bg-[#0e1422] border border-[#232d45] p-3 space-y-1.5"
+                    >
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                          {f.group}
+                        </span>
+                        {hasUnknown && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-700/80 text-slate-300">
+                            一部調査中
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs font-bold text-slate-100 leading-snug">
+                        {f.label}
+                      </div>
+                      {f.description && (
+                        <p className="text-[11px] text-slate-400 leading-relaxed">
+                          {f.description}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-1 pt-0.5 text-[10px] tabular-nums">
+                        {settings.map((s) => {
+                          const raw = f.probs[s];
+                          const disp =
+                            raw === null || raw === undefined
+                              ? '調査中'
+                              : f.valueType === 'percent'
+                                ? `${raw}%`
+                                : `1/${raw}`;
+                          return (
+                            <span
+                              key={s}
+                              className="px-1.5 py-0.5 rounded bg-[#131a2a] border border-[#232d45] text-slate-200 whitespace-nowrap"
+                            >
+                              <b className={SETTING_HEADER_STYLE[s]}>{s}:</b> {disp}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* ② 確定演出・設定否定 */}
+          {confirmGroups.length > 0 && (
+            <div className="rounded-xl bg-[#0e1422] border border-amber-500/30 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setExpandConfirmRules((v) => !v)}
+                className="w-full px-3 py-2.5 flex items-center justify-between text-xs font-bold text-amber-200 bg-amber-500/10"
+              >
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  確定演出・設定否定（{totalConfirmCount}件）
+                </span>
+                {expandConfirmRules ? (
+                  <ChevronUp className="w-4 h-4 text-amber-300" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-amber-300" />
+                )}
+              </button>
+
+              {expandConfirmRules && (
+                <div className="p-3 space-y-2.5">
+                  {confirmGroups.map(([group, rules]) => (
+                    <div key={group} className="space-y-1.5">
+                      <div className="text-[10px] font-bold text-slate-400">{group}</div>
+                      <div className="space-y-1">
+                        {rules.map((rule) => (
+                          <div
+                            key={rule.id}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-[#131a2a] border border-[#232d45] px-2.5 py-1.5"
+                          >
+                            <span className="text-[11px] text-slate-100 leading-snug min-w-0">
+                              {rule.label}
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 whitespace-nowrap shrink-0">
+                              {rule.badgeText || `設定${rule.allowedSettings.join('/')}`}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ③ 示唆演出・注目挙動 */}
+          {suggestRules.length > 0 && (
+            <div className="rounded-xl bg-[#0e1422] border border-fuchsia-500/30 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setExpandSuggestRules((v) => !v)}
+                className="w-full px-3 py-2.5 flex items-center justify-between text-xs font-bold text-fuchsia-200 bg-fuchsia-500/10"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  示唆演出・注目挙動（{suggestRules.length}件）
+                </span>
+                {expandSuggestRules ? (
+                  <ChevronUp className="w-4 h-4 text-fuchsia-300" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-fuchsia-300" />
+                )}
+              </button>
+
+              {expandSuggestRules && (
+                <div className="p-3 space-y-1.5">
+                  {suggestRules.map((rule) => (
+                    <div
+                      key={rule.id}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-[#131a2a] border border-[#232d45] px-2.5 py-1.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-medium text-slate-100 leading-snug">
+                          {rule.label}
+                        </div>
+                        {rule.description && (
+                          <div className="text-[10px] text-slate-400 leading-snug mt-0.5">
+                            {rule.description}
+                          </div>
+                        )}
+                      </div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/40 whitespace-nowrap shrink-0">
+                        {rule.badgeText || rule.group}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {machine.judgeConfig.factors.length === 0 &&
+            totalConfirmCount === 0 &&
+            suggestRules.length === 0 && (
+              <p className="py-3 text-xs text-slate-400 text-center">
+                設定判別要素はまだ登録されていません
+              </p>
+            )}
+
+          {onSwitchTab && (
+            <button
+              type="button"
+              onClick={() => onSwitchTab('judge')}
+              className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 active:bg-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-lg shadow-indigo-900/40"
+            >
+              <Calculator className="w-4 h-4" />
+              設定判別ツールで数値を入力する
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </section>
 
       {/* ゲームフロー */}
       <section

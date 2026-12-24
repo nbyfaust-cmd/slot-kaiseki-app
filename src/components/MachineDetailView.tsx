@@ -36,7 +36,7 @@ interface MachineDetailViewProps {
 }
 
 const TABS: { id: DetailTab; label: string; icon: typeof Layers }[] = [
-  { id: 'overview', label: '基本・天井', icon: Layers },
+  { id: 'overview', label: '解析まとめ', icon: Layers },
   { id: 'play', label: '打ち方・演出', icon: BookOpen },
   { id: 'lottery', label: '抽選値', icon: Table2 },
   { id: 'judge', label: '設定判別', icon: Calculator },
@@ -158,7 +158,15 @@ export function MachineDetailView({
           </div>
         )}
 
-        {activeTab === 'overview' && <OverviewTab machine={machine} />}
+        {activeTab === 'overview' && (
+          <OverviewTab
+            machine={machine}
+            onSwitchTab={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
         {activeTab === 'play' && <PlayAndEffectsTab machine={machine} />}
         {activeTab === 'lottery' && <LotteryTab machine={machine} />}
         {activeTab === 'judge' && (

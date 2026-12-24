@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MACHINES } from '../machines';
+import { findSmallRoleTables, hasSettingDiffInRow } from '../../utils/machineHelpers';
 
 describe('DEFAULT_MACHINES data integrity', () => {
   it('10機種が登録され、IDが重複していない', () => {
@@ -41,5 +42,21 @@ describe('DEFAULT_MACHINES data integrity', () => {
       expect(m.strategy!.quit.basicRule.length).toBeGreaterThan(0);
       expect(m.strategy!.quit.followConditions.length).toBeGreaterThan(0);
     }
+  });
+
+  it('全機種が小役確率テーブルを1件以上持ち、設定差判定ヘルパーが正しく動作する', () => {
+    for (const m of DEFAULT_MACHINES) {
+      expect(findSmallRoleTables(m).length).toBeGreaterThanOrEqual(1);
+    }
+    const headers = ['小役', '設定1', '設定2', '設定3', '設定4', '設定5', '設定6'];
+    expect(
+      hasSettingDiffInRow(headers, ['弱チェリー', '1/60.0', '1/57.7', '1/55.5', '1/53.5', '1/51.7', '1/50.0'])
+    ).toBe(true);
+    expect(
+      hasSettingDiffInRow(headers, ['リプレイ', '1/7.3', '1/7.3', '1/7.3', '1/7.3', '1/7.3', '1/7.3'])
+    ).toBe(false);
+    expect(
+      hasSettingDiffInRow(headers, ['チェリー', '1/75.0', '調査中', '調査中', '調査中', '調査中', '調査中'])
+    ).toBe(false);
   });
 });
