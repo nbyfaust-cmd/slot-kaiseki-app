@@ -228,7 +228,7 @@ export function MachineDetailView({
           >
             <h3 className="text-sm font-bold text-slate-100">機種を削除しますか？</h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              「{machine.name}」をアプリから削除します。（データ管理から初期10機種へ復元できます）
+              「{machine.name}」をアプリから削除します。（データ管理から初期データへ復元できます）
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button

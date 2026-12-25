@@ -3,10 +3,20 @@ import { createEmptyJudgeInput } from './settingJudge';
 
 const KEYS = {
   machines: 'slot_kaiseki_machines_v1',
+  deletedBuiltIns: 'slot_kaiseki_deleted_builtins_v1',
   favorites: 'slot_kaiseki_favorites_v1',
   judgeInputs: 'slot_kaiseki_judge_inputs_v1',
   judgeHistory: 'slot_kaiseki_judge_history_v1',
 } as const;
+
+function loadDeletedBuiltIns(): string[] {
+  const raw = safeReadJson<unknown>(KEYS.deletedBuiltIns, []);
+  return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : [];
+}
+
+function saveDeletedBuiltIns(ids: string[]): void {
+  safeWriteJson(KEYS.deletedBuiltIns, ids);
+}
 
 function safeReadJson<T>(key: string, fallback: T): T {
   try {
@@ -68,6 +78,17 @@ export function loadMachines(defaultMachines: MachineData[]): MachineData[] {
     return m;
   });
 
+  // 新しく追加された内蔵機種（手動削除されていないもの）を自動追記
+  const existingIds = new Set(merged.map((m) => m.id));
+  const deletedSet = new Set(loadDeletedBuiltIns());
+  for (const def of defaultMachines) {
+    if (!existingIds.has(def.id) && !deletedSet.has(def.id)) {
+      merged.push(def);
+      existingIds.add(def.id);
+      changed = true;
+    }
+  }
+
   if (changed) {
     saveMachines(merged);
   }
@@ -96,11 +117,16 @@ export function upsertMachine(machines: MachineData[], target: MachineData): Mac
 
 export function deleteMachine(machines: MachineData[], id: string): MachineData[] {
   const next = machines.filter((m) => m.id !== id);
+  const deleted = loadDeletedBuiltIns();
+  if (!deleted.includes(id)) {
+    saveDeletedBuiltIns([...deleted, id]);
+  }
   saveMachines(next);
   return next;
 }
 
 export function resetToDefaultMachines(defaultMachines: MachineData[]): MachineData[] {
+  saveDeletedBuiltIns([]);
   saveMachines(defaultMachines);
   return defaultMachines;
 }

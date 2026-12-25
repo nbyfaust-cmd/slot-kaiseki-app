@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MachineData } from '../../types/machine';
-import { loadMachines, saveMachines } from '../storage';
+import { deleteMachine, loadMachines, resetToDefaultMachines, saveMachines } from '../storage';
 
 function makeMachine(id: string, name: string, updatedAt: string, isCustom?: boolean): MachineData {
   return {
@@ -90,5 +90,29 @@ describe('loadMachines auto-update merge', () => {
     expect(loaded).toHaveLength(2);
     expect(loaded[0].name).toBe('自作機種');
     expect(loaded[1].name).toBe('新マギレコ');
+  });
+
+  it('新しく追加された内蔵機種は既存保存データへ自動追加される', () => {
+    const oldBuiltIn = makeMachine('magia-record', 'マギレコ', '2026-12-24', false);
+    const newAdded = makeMachine('ga-rei-zero-re', '喰霊-零-Re', '2026-12-25', false);
+    saveMachines([oldBuiltIn]);
+
+    const loaded = loadMachines([oldBuiltIn, newAdded]);
+    expect(loaded.map((m) => m.id)).toEqual(['magia-record', 'ga-rei-zero-re']);
+  });
+
+  it('手動削除した内蔵機種は再読み込みしても自動復活せず、初期復元で復活する', () => {
+    const m1 = makeMachine('magia-record', 'マギレコ', '2026-12-24', false);
+    const m2 = makeMachine('ga-rei-zero-re', '喰霊-零-Re', '2026-12-25', false);
+    saveMachines([m1, m2]);
+
+    const afterDelete = deleteMachine([m1, m2], 'ga-rei-zero-re');
+    expect(afterDelete.map((m) => m.id)).toEqual(['magia-record']);
+
+    const reloaded = loadMachines([m1, m2]);
+    expect(reloaded.map((m) => m.id)).toEqual(['magia-record']);
+
+    const reset = resetToDefaultMachines([m1, m2]);
+    expect(reset.map((m) => m.id)).toEqual(['magia-record', 'ga-rei-zero-re']);
   });
 });

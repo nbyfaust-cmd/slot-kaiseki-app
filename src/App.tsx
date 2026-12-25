@@ -124,7 +124,7 @@ export function App() {
     const next = resetToDefaultMachines(DEFAULT_MACHINES);
     setMachines(next);
     setRoute({ view: 'home' });
-    notify('内蔵10機種データに復元しました');
+    notify(`内蔵${DEFAULT_MACHINES.length}機種データに復元しました`);
   };
 
   return (
@@ -177,6 +177,7 @@ export function App() {
         open={dataModalOpen}
         onClose={() => setDataModalOpen(false)}
         machines={machines}
+        defaultCount={DEFAULT_MACHINES.length}
         onImportComplete={(next, msg) => {
           setMachines(next);
           notify(msg);

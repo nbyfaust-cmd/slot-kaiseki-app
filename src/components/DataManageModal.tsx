@@ -7,6 +7,7 @@ interface DataManageModalProps {
   open: boolean;
   onClose: () => void;
   machines: MachineData[];
+  defaultCount: number;
   onImportComplete: (machines: MachineData[], message: string) => void;
   onResetDefaults: () => void;
   onNotify: (msg: string) => void;
@@ -16,6 +17,7 @@ export function DataManageModal({
   open,
   onClose,
   machines,
+  defaultCount,
   onImportComplete,
   onResetDefaults,
   onNotify,
@@ -209,12 +211,12 @@ export function DataManageModal({
                 className="w-full py-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs font-bold flex items-center justify-center gap-2"
               >
                 <RotateCcw className="w-4 h-4" />
-                内蔵10機種データに戻す
+                内蔵{defaultCount}機種データに戻す
               </button>
             ) : (
               <div className="rounded-xl border border-rose-500/50 bg-rose-950/30 p-3 space-y-2.5">
                 <p className="text-xs text-rose-200 leading-relaxed">
-                  カスタムで追加・編集した機種データは初期の10機種に置き換わります。よろしいですか？
+                  カスタムで追加・編集した機種データは初期の{defaultCount}機種に置き換わります。よろしいですか？
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button

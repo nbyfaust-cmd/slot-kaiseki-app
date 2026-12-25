@@ -3,10 +3,10 @@ import { DEFAULT_MACHINES } from '../machines';
 import { findSmallRoleTables, hasSettingDiffInRow } from '../../utils/machineHelpers';
 
 describe('DEFAULT_MACHINES data integrity', () => {
-  it('10機種が登録され、IDが重複していない', () => {
-    expect(DEFAULT_MACHINES.length).toBe(10);
+  it('12機種が登録され、IDが重複していない', () => {
+    expect(DEFAULT_MACHINES.length).toBe(12);
     const ids = new Set(DEFAULT_MACHINES.map((m) => m.id));
-    expect(ids.size).toBe(10);
+    expect(ids.size).toBe(12);
   });
 
   it('全機種が必須セクション・設定判別要素を保持している', () => {
